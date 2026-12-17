@@ -1,9 +1,22 @@
 const Task = require("../models/Task");
+const mongoose = require("mongoose");
 
 // Create a task
 const createTask = async (req, res) => {
     try {
         const { taskName, taskSubject, priority } = req.body;
+
+        if (!taskName ||  typeof taskName !== "string" || taskName.trim() === "") {
+            return res.status(400).json({
+                message: "Task name is required and must be a non-empty string"
+            });
+        }
+
+        if (!["Low", "Medium", "High"].includes(priority)) {
+            return res.status(400).json({
+                message: "Invalid priority value"
+            });
+        }
 
         const task = await Task.create({
             taskName,
@@ -46,13 +59,45 @@ const getTasks = async (req, res) => {
 const updateTask = async (req, res) => {
     try {
         const { id } = req.params;
+        if(!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid task ID"
+            });
+        }
+
+        const updates = {};
+        if (req.body.taskName !== undefined) updates.taskName = req.body.taskName;
+        if (req.body.taskSubject !== undefined) updates.taskSubject = req.body.taskSubject;
+        if (req.body.priority !== undefined) updates.priority = req.body.priority;
+        if (req.body.completed !== undefined) updates.completed = req.body.completed;
+
+        if (updates.taskName !== undefined) {
+            if (typeof updates.taskName !== "string" || updates.taskName.trim() === "") {
+                return res.status(400).json({
+                    message: "Task name must be a non-empty string"
+                });
+            }
+            updates.taskName = updates.taskName.trim();
+        }
+
+        if(updates.priority && !["Low", "Medium", "High"].includes(updates.priority)) {
+            return res.status(400).json({
+                message: "Invalid priority value"
+            });
+        }
+
+        if(updates.completed !== undefined && typeof updates.completed !== "boolean") {
+            return res.status(400).json({
+                message: "Completed must be a boolean value"
+            });
+        }
 
         const task = await Task.findOneAndUpdate(
             {
                 _id: id,
                 user: req.userId
             },
-            req.body,
+            updates,
             {
                 returnDocument: "after",
                 runValidators: true 
@@ -82,6 +127,12 @@ const updateTask = async (req, res) => {
 const deleteTask = async (req, res) => {
     try {
         const { id } = req.params;
+
+        if(!mongoose.Types.ObjectId.isValid(id)) {
+            return res.status(400).json({
+                message: "Invalid task ID"
+            });
+        }
 
         const task = await Task.findOneAndDelete({
             _id: id,
